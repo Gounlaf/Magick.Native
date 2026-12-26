@@ -612,8 +612,18 @@ static void WriteMarkers(j_compress_ptr compress_info, ClientData *client_data)
     i;
 
   for (i = 0; i < (ssize_t) client_data->markers_count; i++)
-    jpeg_write_marker(compress_info, client_data->markers[i].code, client_data->markers[i].buffer,
-      (unsigned int) client_data->markers[i].length);
+  {
+    const Marker
+      *marker;
+
+    marker = &client_data->markers[i];
+
+    /* The index of a multi-picture file is skipped because the other images are not written. */
+    if (marker->code == (int) (JPEG_APP0 + 2) && marker->length >= 4 && memcmp(marker->buffer, "MPF", 4) == 0)
+      continue;
+
+    jpeg_write_marker(compress_info, marker->code, marker->buffer, (unsigned int) marker->length);
+  }
 }
 
 static void CompressJpeg(j_decompress_ptr decompress_info, j_compress_ptr compress_info,
