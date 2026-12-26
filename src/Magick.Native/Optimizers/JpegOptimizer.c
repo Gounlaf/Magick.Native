@@ -513,8 +513,9 @@ static boolean ReadJpeg(j_decompress_ptr decompress_info, ClientData *client_dat
     ssize_t
       i;
 
+    /* The Adobe marker (APP14) determines the color space and should be read and written by the library. */
     for (i = 1; i < 16; i++)
-      if (i != 2)
+      if (i != 2 && i != 14)
         jpeg_set_marker_processor(decompress_info, (int) (JPEG_APP0 + i), ReadMarker);
   }
 
