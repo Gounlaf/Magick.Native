@@ -695,7 +695,7 @@ MAGICK_NATIVE_EXPORT Image *MagickImage_AdaptiveSharpen(Image *instance, const d
   MAGICK_NATIVE_GET_EXCEPTION;
   SetChannelMask(instance, channels);
   image = AdaptiveSharpenImage(instance, radius, sigma, exceptionInfo);
-  RestoreChannelMask(instance);
+  RestoreChannelMasks(instance, image);
   MAGICK_NATIVE_SET_EXCEPTION;
   return image;
 }
