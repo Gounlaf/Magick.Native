@@ -12,7 +12,6 @@
 #include <setjmp.h>
 
 #define MaxBufferExtent 16384
-#define MaxMarkers 15
 
 typedef struct _Marker
 {
@@ -63,7 +62,7 @@ typedef struct _ClientData
     *coefficients;
 
   Marker
-    *markers[MaxMarkers];
+    *markers;
 
   size_t
     height,
@@ -398,36 +397,20 @@ static inline int GetCharacter(j_decompress_ptr jpeg_info)
   return (int) GETJOCTET(*jpeg_info->src->next_input_byte++);
 }
 
-static inline Marker *FindMarker(ClientData *client_data, int code)
-{
-  ssize_t
-    i;
-
-  for (i = 0; i < (ssize_t) client_data->markers_count; i++)
-  {
-    if (client_data->markers[i]->code == code)
-      return client_data->markers[i];
-  }
-
-  return (Marker *) NULL;
-}
-
 static inline Marker *CreateMarker(ClientData *client_data, int code)
 {
   Marker
-    *marker;
+    *marker,
+    *markers;
 
-  if (client_data->markers_count == MaxMarkers)
+  markers = (Marker *) realloc(client_data->markers, (client_data->markers_count + 1) * sizeof(*markers));
+  if (markers == (Marker *) NULL)
     return (Marker *) NULL;
 
-  marker = (Marker *) malloc(sizeof(*marker));
-  if (marker == (Marker *) NULL)
-    return (Marker *) NULL;
-
+  client_data->markers = markers;
+  marker = markers + client_data->markers_count++;
   (void) memset(marker, 0, sizeof(*marker));
   marker->code = code;
-
-  client_data->markers[client_data->markers_count++] = marker;
 
   return marker;
 }
@@ -436,9 +419,6 @@ static boolean ReadMarker(j_decompress_ptr jpeg_info)
 {
   ClientData
     *client_data;
-
-  JOCTET
-    *new_buffer;
 
   Marker
     *marker;
@@ -460,31 +440,17 @@ static boolean ReadMarker(j_decompress_ptr jpeg_info)
 
   client_data = (ClientData *) jpeg_info->client_data;
 
-  marker = FindMarker(client_data, jpeg_info->unread_marker);
-  if (marker != (Marker *) NULL)
-  {
-    new_buffer = (JOCTET *) realloc(marker->buffer, marker->length + length);
-    if (new_buffer == (JOCTET *) NULL)
-      return FALSE;
+  /* Every segment is stored because joining them would change the profiles. */
+  marker = CreateMarker(client_data, jpeg_info->unread_marker);
+  if (marker == (Marker *) NULL)
+    return FALSE;
 
-    marker->buffer = new_buffer;
-    p = marker->buffer + marker->length;
-    marker->length += length;
-  }
-  else
-  {
-    marker = CreateMarker(client_data, jpeg_info->unread_marker);
+  marker->length = length;
+  marker->buffer = (JOCTET *) malloc(length * sizeof(*marker->buffer));
+  if (marker->buffer == (JOCTET *) NULL)
+    return FALSE;
 
-    if (marker == (Marker *) NULL)
-      return FALSE;
-
-    marker->length = length;
-    marker->buffer = (JOCTET *) malloc(length * sizeof(*marker->buffer));
-    if (marker->buffer == (JOCTET *) NULL)
-      return FALSE;
-
-    p = marker->buffer;
-  }
+  p = marker->buffer;
 
   for (i = 0; i < (ssize_t) length; i++)
     *p++ = (JOCTET) GetCharacter(jpeg_info);
@@ -646,24 +612,8 @@ static void WriteMarkers(j_compress_ptr compress_info, ClientData *client_data)
     i;
 
   for (i = 0; i < (ssize_t) client_data->markers_count; i++)
-  {
-    unsigned int
-      length;
-
-    const JOCTET
-      *buffer;
-
-    buffer = (const JOCTET *) client_data->markers[i]->buffer;
-    length = (unsigned int) client_data->markers[i]->length;
-    while (length > 65533)
-    {
-      jpeg_write_marker(compress_info, client_data->markers[i]->code, buffer, 65533);
-      length -= 65533;
-      buffer += 65533;
-    }
-
-    jpeg_write_marker(compress_info, client_data->markers[i]->code, buffer, length);
-  }
+    jpeg_write_marker(compress_info, client_data->markers[i].code, client_data->markers[i].buffer,
+      (unsigned int) client_data->markers[i].length);
 }
 
 static void CompressJpeg(j_decompress_ptr decompress_info, j_compress_ptr compress_info,
@@ -738,10 +688,11 @@ static void TerminateClientData(ClientData *client_data)
 
   for (i = 0; i < (ssize_t) client_data->markers_count; i++)
   {
-    if (client_data->markers[i]->buffer != (JOCTET *) NULL)
-      free(client_data->markers[i]->buffer);
-    free(client_data->markers[i]);
+    if (client_data->markers[i].buffer != (JOCTET *) NULL)
+      free(client_data->markers[i].buffer);
   }
+  if (client_data->markers != (Marker *) NULL)
+    free(client_data->markers);
 
   if (client_data->error_message != (char *) NULL)
     free(client_data->error_message);
