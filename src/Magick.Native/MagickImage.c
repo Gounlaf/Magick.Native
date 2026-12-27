@@ -1499,9 +1499,10 @@ MAGICK_NATIVE_EXPORT Image *MagickImage_GetReadMask(const Image *instance, Excep
   Image
     *image;
 
-  MAGICK_NATIVE_GET_EXCEPTION;
   if ((instance->channels & ReadMaskChannel) == 0)
     return (Image *) NULL;
+
+  MAGICK_NATIVE_GET_EXCEPTION;
   image = GetImageMask(instance, ReadPixelMask, exceptionInfo);
   MAGICK_NATIVE_SET_EXCEPTION;
   return image;
@@ -1512,9 +1513,10 @@ MAGICK_NATIVE_EXPORT Image *MagickImage_GetWriteMask(const Image *instance, Exce
   Image
     *image;
 
-  MAGICK_NATIVE_GET_EXCEPTION;
   if ((instance->channels & WriteMaskChannel) == 0)
     return (Image *) NULL;
+
+  MAGICK_NATIVE_GET_EXCEPTION;
   image = GetImageMask(instance, WritePixelMask, exceptionInfo);
   MAGICK_NATIVE_SET_EXCEPTION;
   return image;
